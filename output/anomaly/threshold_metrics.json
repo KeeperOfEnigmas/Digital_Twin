@@ -1,0 +1,36 @@
+{
+    "quantile": 0.99,
+    "n_blocks": 5,
+    "threshold": 16.623296124651517,
+    "val2": {
+        "windows": {
+            "TP": 151,
+            "FP": 5,
+            "FN": 6,
+            "TN": 1728,
+            "precision": 0.967948717948718,
+            "recall": 0.9617834394904459,
+            "f1": 0.9648562300319489,
+            "false_alarm_rate": 0.0028851702250432777,
+            "false_alarms_per_day": 0.13973021717698386
+        },
+        "failures": {
+            "failures": 11,
+            "detected": 11,
+            "first_alarm_hours": [
+                1.4,
+                0.11,
+                0.03,
+                -0.11,
+                0.11,
+                0.2,
+                -0.12,
+                1.01,
+                -0.14,
+                -0.16,
+                0.03
+            ],
+            "false_alarm_episodes": 3
+        }
+    }
+}
