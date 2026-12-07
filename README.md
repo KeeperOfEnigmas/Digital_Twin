@@ -15,14 +15,17 @@ datmetropt+3+dataseta/                  # Dataset.
 output/                                 # Output directory for results.
 |── analysis/                           # Outputs for the testing dataset. Excluded for now.
 |   |── anomaly/
-|   └── reconstruction/
+|   |── reconstruction/
+|   └── baseline/
 |── anomaly/                            # Outputs for analyzing the effectiveness of the model.
 |── autoencoder/                        # The model and training history.
+|── baseline/                           # Outputs for analyzing the effectiveness of the baseline approach.
 |── gaps/                               # Outputs for analysis before training.
 |── reconstruction/                     # Outputs for comparing model prediction and truth.
 |── signals/                            # Figures of all the signals in 15 days interval.
 |── submission 1/                       # Outputs from submission 1.
-└── splits.png                          
+└── splits.png  
+report/                      
 requirements/                           # Environment, packages.
 ├── environment.yaml
 └── requirements.txt
@@ -36,8 +39,9 @@ README.md
 ```
 
 Usage:
-- Required packages can be installed with `environment.yaml` or `requirements.txt`. Though `pytorch` may need to be installed separately with `pip`.
-- Calling `lstm_autoencoder.py` will output everything within `output/` except `submission 1/`.
-- If the model is saved in `.kears` format, direcly calling `evaluation.py` will yeild everything inside `analysis/` for the testing dataset.
+- CUDA is used for training the model, though cpu should be compatible.
+- Required packages are listed in `requirements/`. `pytorch` may need to be installed separately with `pip`.
+- Calling `lstm_autoencoder.py` will output everything within `output/` except `analysis/` and `submission 1/`.
+- If the model is saved in `.kears` format, direcly calling `evaluation.py` will yeild everything inside `analysis/` for the testing dataset, including the outputs from the model and the baseline approach.
 - All the file paths can be defined in the beginning of the `lstm_autoencoder.py` (main block) and `evaluation.py`, and are relative to the current working directory.
 - All the constants can be defined the same way as the file paths.

@@ -26,12 +26,13 @@ ANOMALY_FOLDER = "anomaly"
 ANOMALY_DIR = os.path.join(OUTPUT_DIR, ANOMALY_FOLDER)
 TEST_FOLDER = "analysis"
 TEST_DIR = os.path.join(OUTPUT_DIR, TEST_FOLDER)
+BASELINE_FOLDER = "baseline"
+BASELINE_DIR = os.path.join(TEST_DIR, BASELINE_FOLDER)
 SETTINGS = {}
 
 os.makedirs(OUTPUT_DIR, exist_ok=True)
 os.makedirs(MODEL_DIR, exist_ok=True)
 os.makedirs(RECONSTRUCTION_DIR, exist_ok=True)
-os.makedirs(ANOMALY_DIR, exist_ok=True)
 os.makedirs(TEST_DIR, exist_ok=True)
 
 # Dataset parameters.
@@ -78,7 +79,7 @@ DURATION = 48 # In windows -> 48 windows is roughly 24 hours.
 DURATION_FAIL1 = 36
 DURATION_FAIL2 = 96
 THRESHOLD_QUANTILE = 0.99 # Share of the normal windows below the threshold, so about 1% of normal windows (0.5 per day) get an alarm.
-N_BLOCKS = 5 # Consecutive blocks of val for the held-out distances, about 2 days each.
+N_BLOCKS = 5 # Consecutive blocks of val for the block distances, about 2 days each.
 
 os.makedirs(OUTPUT_DIR, exist_ok=True)
 SETTINGS.update({"failures": FAILURES, "found_failures": FOUND_FAILURES, "analog_sensors": ANALOG_SENSORS, "digital_sensors": DIGITAL_SENSORS, "analog_units": ANALOG_UNITS,
@@ -152,13 +153,66 @@ utils.plot_distribution(distance, all_features=["Mahalanobis"], start_times=test
 metrics = utils.evaluate_alarms(alarms, test_start_times, ALL_FAILURES)
 utils.plot_confusion_matrix(alarms, test_start_times, ALL_FAILURES, title=f"Test, threshold {threshold:.2f}", save_path=os.path.join(TEST_DIR, ANOMALY_FOLDER, "confusion_matrix.png"))
 utils.plot_precision_recall(distance, test_start_times, ALL_FAILURES, thresholds=np.linspace(0, 4*threshold, 400), threshold=threshold,
-                        title="Val2: Precision and Recall for different Threshold", xlabel=r"Threshold on the Mahalanobis distance ($\sigma$)",
-                        save_path=os.path.join(TEST_DIR, ANOMALY_FOLDER, "precision_recall.png"))
+                            title="Test: Precision and Recall for different Threshold", xlabel=r"Threshold on the Mahalanobis distance ($\sigma$)",
+                            save_path=os.path.join(TEST_DIR, ANOMALY_FOLDER, "precision_recall.png"))
 print(f"Threshold: {threshold:.2f} ({THRESHOLD_QUANTILE:.0%} quantile of val windows)")
 
 for level, values in metrics.items():
     print(f"Test {level}: " + ", ".join(f"{name} {value:.3f}" if isinstance(value, float) else f"{name} {value}" for name, value in values.items()))
 
 utils.save_metrics_report(metrics, save_dir=os.path.join(TEST_DIR, ANOMALY_FOLDER), file_name="threshold_metrics", title="Threshold on the Mahalanobis Distance, Evaluated on Test",
-                        settings={"Quantile of the held-out val distances": f"{THRESHOLD_QUANTILE:.0%}", "Blocks of val": N_BLOCKS, "Threshold": rf"{threshold:.2f} $\sigma$"},
-                        json_settings={"quantile": THRESHOLD_QUANTILE, "n_blocks": N_BLOCKS, "threshold": threshold}, set_name="test")
+                          settings={"Quantile of the block val distances": f"{THRESHOLD_QUANTILE:.0%}", "Blocks of val": N_BLOCKS, "Threshold": rf"{threshold:.2f} $\sigma$"},
+                          json_settings={"quantile": THRESHOLD_QUANTILE, "n_blocks": N_BLOCKS, "threshold": threshold}, set_name="test")
+
+
+
+"""Baseline evaluation on the testing dataset."""
+# Determine threshold based on quantile from val1.
+val_mae = utils.compute_mae(utils.predict_mean(val_data), val_data)
+block_distance = utils.compute_block_mahalanobis(val_mae, n_blocks=N_BLOCKS)
+threshold = float(np.quantile(block_distance, THRESHOLD_QUANTILE))
+
+# Mean on test.
+reconstruction = utils.predict_mean(test_data)
+reconstruction_iscaled = utils.inverse_scale_windows(reconstruction, scaler, all_features=ALL_FEATURES)
+
+# Reconstruction on test.
+mae_iscaled = utils.compute_mae(reconstruction_iscaled, test_data_iscaled)
+utils.plot_mae(mae_iscaled, all_features=ALL_FEATURES, start_times=test_start_times, failures=ALL_FAILURES, title="MAE per Window", units=ANALOG_UNITS, save_path=os.path.join(BASELINE_DIR, "mae.png"))
+
+# Determine alarms on test.
+mae = utils.compute_mae(reconstruction, test_data)
+distance = utils.compute_mahalanobis(val_mae, mae)[:, np.newaxis]
+alarms = distance>threshold
+
+# Mahalanobis distance on test.
+utils.plot_mahalanobis(distance, alarms, all_features=["Mahalanobis"], start_times=test_start_times, failures=ALL_FAILURES, threshold=threshold, log_scale=False,
+                    title=f"Mahalanobis Distance per Window, threshold {threshold:.2f}", ylabel="Mahalanobis Distance", units=MAHALANOBIS_UNITS,
+                    save_path=os.path.join(BASELINE_DIR, "mahalanobis_distance.png"))
+utils.plot_mahalanobis(distance, alarms, all_features=["Mahalanobis"], start_times=test_start_times, failures=ALL_FAILURES, threshold=threshold, log_scale=True,
+                    title=f"Mahalanobis Distance per Window, threshold {threshold:.2f}", ylabel="Mahalanobis Distance", units=MAHALANOBIS_UNITS,
+                    save_path=os.path.join(BASELINE_DIR, "mahalanobis_distance_log.png"))
+
+# Mahalanobis distribution on test.
+utils.plot_distribution(distance, all_features=["Mahalanobis"], start_times=test_start_times, failures=ALL_FAILURES, threshold=threshold, log_scale=False,
+                    units=MAHALANOBIS_UNITS, title=f"Distribution of the Mahalanobis Distance, threshold {threshold:.2f}",
+                    save_path=os.path.join(BASELINE_DIR, "mahalanobis_distribution.png"))
+utils.plot_distribution(distance, all_features=["Mahalanobis"], start_times=test_start_times, failures=ALL_FAILURES, threshold=threshold, log_scale=True,
+                    units=MAHALANOBIS_UNITS, title=f"Distribution of the Mahalanobis Distance, threshold {threshold:.2f}",
+                    save_path=os.path.join(BASELINE_DIR, "mahalanobis_distribution_log.png"))
+
+# Evaluation on test.
+metrics = utils.evaluate_alarms(alarms, test_start_times, ALL_FAILURES)
+utils.plot_confusion_matrix(alarms, test_start_times, ALL_FAILURES, title=f"Test Baseline, threshold {threshold:.2f}", save_path=os.path.join(BASELINE_DIR, "confusion_matrix.png"))
+utils.plot_precision_recall(distance, test_start_times, ALL_FAILURES, thresholds=np.linspace(0, 4*threshold, 400), threshold=threshold,
+                            title="Test Baseline: Precision and Recall for different Threshold", xlabel=r"Threshold on the Mahalanobis distance ($\sigma$)",
+                            save_path=os.path.join(BASELINE_DIR, "precision_recall.png"))
+print(f"Baseline threshold: {threshold:.2f} ({THRESHOLD_QUANTILE:.0%} quantile of val windows)")
+
+for level, values in metrics.items():
+    print(f"Baseline test {level}: " + ", ".join(f"{name} {value:.3f}" if isinstance(value, float) else f"{name} {value}" for name, value in values.items()))
+
+utils.save_metrics_report(metrics, save_dir=BASELINE_DIR, file_name="threshold_metrics", title="Mean Baseline: Threshold on the Mahalanobis Distance, Evaluated on Test",
+                          settings={"Reconstruction": "Mean of every window", "Quantile of the block val distances": f"{THRESHOLD_QUANTILE:.0%}", "Blocks of val": N_BLOCKS,
+                                    "Threshold": rf"{threshold:.2f} $\sigma$"},
+                          json_settings={"reconstruction": "window_mean", "quantile": THRESHOLD_QUANTILE, "n_blocks": N_BLOCKS, "threshold": threshold}, set_name="test")

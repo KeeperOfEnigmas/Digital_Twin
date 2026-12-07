@@ -367,6 +367,25 @@ def autoencoder_dataloader(df: pd.DataFrame, window_size: int, stride: int | Non
     return windows, start_times, skipped, n_windows
 
 
+def predict_mean(windows: np.ndarray) -> np.ndarray:
+    """
+    Reconstruct every window with its mean.
+
+    Arguments
+    ---------
+    windows: numpy.ndarray
+        Windows of shape (n_windows, window_size, features).
+
+    Returns
+    -------
+    reconstruction: numpy.ndarray
+        The reconstructed windows, same shape as windows.
+    """
+    reconstruction = np.repeat(windows.mean(axis=1, keepdims=True), windows.shape[1], axis=1)
+
+    return reconstruction
+
+
 def compute_mae(prediction: np.ndarray, truth: np.ndarray) -> np.ndarray:
     """
     Mean absolute error between the prediction and the truth, averaged over the rows of the window.
